@@ -9,10 +9,15 @@
   <meta name="apple-mobile-web-app-title" content="Survival Run" />
   <meta name="theme-color" content="#000000" />
   <title>Apptunix: The Survival Run</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="/src/styles/game.css" />
 </head>
 <body>
   <div id="game"></div>
+  <button id="install" hidden>&#x2B07; INSTALL APP</button>
+  <div id="ios-help" hidden><div class="box"><p>INSTALL ON IPHONE</p><ol><li>Tap the <b>Share</b> button &#x2191;&#xFE0E; in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Tap <b>Add</b>, then open the game from your home screen</li></ol><button id="ios-close">OK</button></div></div>
   <div id="rotate"><div>&#x21bb;</div><p>ROTATE YOUR PHONE<br/>TO PLAY</p></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

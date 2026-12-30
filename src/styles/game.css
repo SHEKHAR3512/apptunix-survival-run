@@ -9,3 +9,12 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; outline: none
 #rotate div { font-size: 72px; animation: spin 2s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+
+#install { position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+  font: bold 14px monospace; letter-spacing: 1px; color: #000; background: #fcd848; border: 3px solid #fff; padding: 8px 14px;
+  box-shadow: 3px 3px 0 #000; cursor: pointer; }
+#install[hidden], #ios-help[hidden] { display: none; }
+#ios-help { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; }
+#ios-help .box { background: #141c3c; color: #fff; border: 4px solid #fcd848; padding: 18px 24px; font: 15px monospace; max-width: 360px; }
+#ios-help p { color: #fcd848; font-weight: bold; margin: 0 0 8px; }
+#ios-help button { font: bold 14px monospace; background: #58d854; border: 3px solid #fff; padding: 6px 18px; }

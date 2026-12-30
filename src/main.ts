@@ -57,5 +57,31 @@ const game = new Phaser.Game({
 // ignores events that were already default-prevented by another listener.
 game.events.once('ready', () => game.input.keyboard?.addCapture([32, 37, 38, 39, 40]));
 // Debug/test hooks (used by tests/e2e).
-(window as any).__game = game;
-(window as any).__session = session;
+if (import.meta.env.DEV) { (window as any).__game = game; (window as any).__session = session; } // dev-only test hooks
+
+// ---------- install as an app (PWA) ----------
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+{
+  const btn = document.getElementById('install') as HTMLButtonElement | null;
+  const help = document.getElementById('ios-help');
+  const standalone = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let deferred: (Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> }) | null = null;
+  // the button only appears on the menu screens, never over gameplay
+  const onMenu = () => ['MainMenu', 'CharacterSelect', 'HowTo', 'Credits'].some(k => game.scene.isActive(k));
+  const canInstall = () => !standalone && (deferred !== null || isIOS);
+  if (btn && help && !standalone) {
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e as typeof deferred; });
+    window.addEventListener('appinstalled', () => { deferred = null; btn.hidden = true; });
+    setInterval(() => { btn.hidden = !(canInstall() && onMenu()); }, 500);
+    const stop = (e: Event) => e.stopPropagation();
+    btn.addEventListener('pointerdown', stop); btn.addEventListener('touchend', stop);
+    btn.addEventListener('click', async () => {
+      if (deferred) { await deferred.prompt(); await deferred.userChoice; deferred = null; btn.hidden = true; }
+      else if (isIOS) help.hidden = false;
+    });
+    document.getElementById('ios-close')?.addEventListener('click', () => { help.hidden = true; });
+  }
+}

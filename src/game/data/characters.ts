@@ -15,7 +15,7 @@ export const CHARACTERS: Record<CharacterId, CharacterConfig> = {
   shekhar: {
     id: 'shekhar', name: 'Shekhar', role: 'Developer / Coder', color: 0x3c7cfc,
     personality: 'Technical, sharp, always under deadline pressure.',
-    ability: { name: 'DEBUG MODE', key: 'debug', description: 'Freezes bugs, clears enemy shots, fixes glitch platforms, reveals hidden blocks, interrupts boss attacks. 8s cooldown.' },
+    ability: { name: 'BUG FREEZE', key: 'debug', description: 'Freezes bugs, clears enemy shots, fixes glitch platforms, reveals hidden blocks, interrupts boss attacks. 8s cooldown.' },
     power: { name: 'CODE PATCH', description: 'Fires a fast straight patch that fixes enemies.' },
   },
   mohit: {

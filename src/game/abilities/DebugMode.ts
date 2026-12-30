@@ -5,7 +5,7 @@ import type { IGame } from '../types';
 
 /** Shekhar: temporarily disables technical obstacles within a radius (spec §4.1). */
 export class DebugMode extends Ability {
-  readonly name = 'DEBUG MODE';
+  readonly name = 'BUG FREEZE';
   readonly radius = ABILITY.debugRadius;
   private ring: Phaser.GameObjects.Graphics;
   private aura: Phaser.GameObjects.Graphics;
@@ -24,7 +24,7 @@ export class DebugMode extends Ability {
     this.scene.tweens.add({ targets: state, r: this.radius, duration: 380, ease: 'Cubic.out',
       onUpdate: () => { ring.clear(); ring.lineStyle(4, 0xb8f818, 1 - state.r / this.radius * 0.6).strokeCircle(p.x, p.y - 20, state.r); },
       onComplete: () => ring.clear() });
-    this.scene.floatText(p.x, p.y - 60, 'DEBUG MODE!', 0xb8f818);
+    this.scene.floatText(p.x, p.y - 60, 'BUG FREEZE!', 0xb8f818);
   }
   update(now: number): void {
     this.aura.clear();

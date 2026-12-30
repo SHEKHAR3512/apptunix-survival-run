@@ -78,14 +78,14 @@ obj('bug', 126, G); q(129, 16, 'debugtool'); brick(130, 16); q(131, 16, 'coin');
 coinArc(133, 5, 15);
 obj('bug', 140, G); obj('proderr', 143, G, { period: 3000, offset: 0 }); obj('bug', 145, G);
 obj('npc', 147, G, { who: 'gani', trigger: 'npc_gani', reward: 'coffee' });
-obj('merge', 151, G, { period: 2600, offset: 0 }); obj('merge', 155, G, { period: 2600, offset: 1300 });
-hidden(157, 16, 'debugtool');
+obj('merge', 150, G, { period: 2600, offset: 0 }); obj('merge', 153, G, { period: 2600, offset: 1300 });
+hidden(155, 15, 'debugtool'); // high enough that a revealed block never boxes the player in
 obj('glitchPlat', 160, 17, { on: 2400, off: 1400, offset: 0 }); obj('glitchPlat', 162, 15, { on: 2400, off: 1400, offset: 900 });
-stack(158, 2, T.RACK); obj('turret', 158, G - 2, { dir: -1, period: 2200 });
+stack(158, 1, T.RACK); obj('turret', 158, G - 1, { dir: -1, period: 2200 }); // low rack: always jumpable
 obj('bug', 168, G); obj('bug', 171, G); obj('proderr', 173, G, { period: 2600, offset: 1200 });
 brick(167, 16); q(168, 16, 'coin'); brick(169, 16, 'coin');
 obj('glitchPlat', 176, 17, { on: 2000, off: 1200, offset: 400 });
-stack(186, 2, T.RACK); obj('turret', 186, G - 2, { dir: -1, period: 2000 });
+stack(186, 1, T.RACK); obj('turret', 186, G - 1, { dir: -1, period: 2000 });
 obj('bug', 182, G); coins(181, 184, 16);
 
 // ============ STAGE 4: DEADLINE AND OVERTIME (190–254) ============

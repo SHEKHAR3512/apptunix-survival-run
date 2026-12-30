@@ -143,7 +143,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,X,Z,ESC,ENTER,F1,OPEN_BRACKET,CLOSED_BRACKET,SEMICOLON,QUOTES,COMMA,PERIOD,M,MINUS,PLUS') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,ENTER,X,Z');
-    this.keys.F1.on('down', () => this.toggleDebug());
+    if (import.meta.env.DEV) this.keys.F1.on('down', () => this.toggleDebug()); // dev builds only
     this.keys.M.on('down', () => Audio$.toggleMute());
     this.keys.MINUS.on('down', () => Audio$.setVolume(Audio$.volume - 0.1));
     this.keys.PLUS.on('down', () => Audio$.setVolume(Audio$.volume + 0.1));
@@ -572,7 +572,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
       case 'token': session.gainLife(); this.sfx('oneup'); break;
       case 'debugtool':
         p.debugAuraUntil = now + 6000;
-        if (p.charId === 'shekhar') { p.ability.cooldown.reset(); this.floatText(p.x, p.y - 84, 'DEBUG MODE READY!', 0xb8f818); }
+        if (p.charId === 'shekhar') { p.ability.cooldown.reset(); this.floatText(p.x, p.y - 84, 'BUG FREEZE READY!', 0xb8f818); }
         this.sfx('debug'); break;
       case 'energy': p.starUntil = now + 8000; p.shieldHits = 2; this.sfx('powerup'); break;
       case 'appraisal': session.setMultiplier(2, now + 10000); this.sfx('powerup'); break;
