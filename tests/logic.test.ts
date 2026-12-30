@@ -1,15 +1,16 @@
+import { START_LIVES } from '../src/game/config/gameConfig';
 import { describe, it, expect } from 'vitest';
 import { GameSession } from '../src/game/systems/GameSession';
 import { Cooldown } from '../src/game/systems/Cooldown';
 import { StateMachine } from '../src/game/systems/StateMachine';
 
 describe('GameSession', () => {
-  it('starts with 3 lives and loses/gains', () => {
+  it('starts with START_LIVES lives and loses/gains', () => {
     const s = new GameSession(); s.newRun('mohit');
-    expect(s.lives).toBe(3);
-    s.loseLife(); expect(s.lives).toBe(2);
-    s.gainLife(); expect(s.lives).toBe(3);
-    s.loseLife(); s.loseLife(); s.loseLife(); s.loseLife();
+    expect(s.lives).toBe(START_LIVES);
+    s.loseLife(); expect(s.lives).toBe(START_LIVES - 1);
+    s.gainLife(); expect(s.lives).toBe(START_LIVES);
+    for (let i = 0; i < START_LIVES + 1; i++) s.loseLife();
     expect(s.lives).toBe(0); expect(s.isGameOver()).toBe(true);
   });
   it('applies appraisal multiplier only while active', () => {
@@ -22,7 +23,7 @@ describe('GameSession', () => {
   it('100 coins grants a life', () => {
     const s = new GameSession(); s.newRun('shekhar');
     let got = false; for (let i = 0; i < 100; i++) got = s.addCoin() || got;
-    expect(got).toBe(true); expect(s.lives).toBe(4);
+    expect(got).toBe(true); expect(s.lives).toBe(START_LIVES + 1);
   });
   it('checkpoint snapshot restores defeated bosses and score on retry', () => {
     const s = new GameSession(); s.newRun('shekhar');
@@ -30,7 +31,7 @@ describe('GameSession', () => {
     s.setCheckpoint('cp2', 10, 20);
     s.addScore(900, 0); s.defeated.add('layoff'); s.lives = 0;
     s.retryFromCheckpoint();
-    expect(s.lives).toBe(3); expect(s.score).toBe(500);
+    expect(s.lives).toBe(START_LIVES); expect(s.score).toBe(500);
     expect(s.defeated.has('tushar')).toBe(true); expect(s.defeated.has('layoff')).toBe(false);
   });
   it('fireOnce only fires once', () => {

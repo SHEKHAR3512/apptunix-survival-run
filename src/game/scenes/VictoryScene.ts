@@ -8,6 +8,7 @@ import { menuBackdrop } from './MainMenuScene';
 export class VictoryScene extends Phaser.Scene {
   constructor() { super('Victory'); }
   create(): void {
+    if (session.world === 1) localStorage.setItem('asr_world2', '1'); // unlock WORLD 1-2 on the main menu
     menuBackdrop(this, 0x0c1030);
     Audio$.playMusic('victory');
     shadowText(this, GAME_WIDTH / 2, 80, 'LEVEL COMPLETE!', 3, 0xfcd848);
@@ -34,6 +35,7 @@ export class VictoryScene extends Phaser.Scene {
       Audio$.sfx('break');
     } });
     this.time.delayedCall(1600, () => new Menu(this, GAME_WIDTH / 2 - 120, 350, [
+      ...(session.world === 1 ? [{ label: 'NEXT: WORLD 1-2', action: () => { session.newRun(session.character, 2); this.scene.start('Game'); } }] : []),
       { label: 'PLAY AGAIN', action: () => this.scene.start('CharacterSelect') },
       { label: 'MAIN MENU', action: () => this.scene.start('MainMenu') },
     ], () => Audio$.sfx('move'), 40, () => Audio$.sfx('select')).setDepth(10));

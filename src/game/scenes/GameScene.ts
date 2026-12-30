@@ -21,6 +21,8 @@ import { TusharBoss } from '../bosses/TusharBoss';
 import { LayoffBoss } from '../bosses/LayoffBoss';
 import { AIBoss } from '../bosses/AIBoss';
 import { TouchControls } from '../ui/TouchControls';
+import { Pad } from '../ui/Gamepad';
+import { Theme, addSnowfall, addSnowCaps } from '../systems/Theme';
 import { IS_TOUCH } from '../ui/device';
 
 interface Beam { x: number; y: number; w: number; h: number; warnUntil: number; endAt: number; owner: BossBase; }
@@ -66,6 +68,8 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   private nextShotAt = 0;
   private stompChain = 0;
   private safeSampleAt = 0;
+  private snow: Phaser.GameObjects.Container | null = null;
+  private snowCaps: Phaser.GameObjects.Graphics | null = null;
 
   constructor() { super('Game'); }
 
@@ -90,6 +94,9 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     const ts = map.addTilesetImage('tiles', 'tiles', TILE, TILE, 0, 0)!;
     this.layer = map.createLayer(0, ts, 0, 0)!.setDepth(10);
     this.layer.setCollisionByExclusion([-1]);
+    // winter theme pieces (built once, shown/hidden live so the pause-menu toggle works instantly)
+    this.snowCaps = addSnowCaps(this, LEVEL.tiles);
+    this.snow = addSnowfall(this, 90, 95);
     this.physics.world.setBounds(0, -400, LEVEL.width, LEVEL.height + 800);
     this.physics.world.setBoundsCollision(true, true, false, false);
 
@@ -113,7 +120,9 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.safeSampleAt = 0;
     this.player.onHeadBump = (x, y) => this.headBump(x, y);
 
+    Enemy.mul = session.world === 2 ? 1.3 : 1;
     this.buildObjects();
+    if (session.world === 2) this.addRemixEnemies();
 
     // ---------- colliders ----------
     this.physics.add.collider(this.player, this.layer);
@@ -153,6 +162,11 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.hud = new HUD(this, CHARACTERS[session.character].name);
     this.dialogue = new DialogueSystem(this, session.character);
     this.touch = IS_TOUCH ? new TouchControls(this) : null;
+    const offPad = Pad.onChange(on => {
+      this.hud.showBanner(on ? 'CONTROLLER CONNECTED' : 'CONTROLLER DISCONNECTED', 1600, on ? 0x58d854 : 0xfc7460);
+      if (on) this.floatText(this.player.x, this.player.y - 90, 'A JUMP  X POWER  B ABILITY  START PAUSE', 0xffffff);
+    });
+    this.events.once('shutdown', offPad);
     // tap anywhere (not on a control) advances boss-intro dialogue on phones
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
       if (this.dialogue.isBlocking && !(this.touch && this.touch.isOnControl(ptr.x, ptr.y))) this.dialogue.advance();
@@ -171,7 +185,9 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     // after Layoff, respawns happen in the HQ
     if (cp?.id === 'cp_hq' && !safe) this.zone = LEVEL.zones[6];
     this.updateZone(true);
-    if (!data.respawn) this.hud.showBanner('WORLD 1-1: THE OFFICE SURVIVAL RUN', 2200, 0xfcd848);
+    if (session.world === 2) this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x300050, 0.16).setOrigin(0).setScrollFactor(0).setDepth(90); // overtime night tint
+    if (!data.respawn) this.hud.showBanner(session.world === 2 ? 'WORLD 1-2: OVERTIME REMIX' : 'WORLD 1-1: THE OFFICE SURVIVAL RUN', 2200, 0xfcd848);
+    else if (session.stuckDeaths >= 3 && session.stuckZone === this.zone.stage) this.hud.showBanner(IS_TOUCH ? 'STUCK? TAP II  >  SKIP THIS STAGE' : 'STUCK? ESC  >  SKIP THIS STAGE', 3000, 0xfcd848);
     else this.hud.showBanner(`LIVES x${session.lives}`, 1200);
   }
 
@@ -320,7 +336,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.recordSafeSpot(now);
     this.dialogue.update(delta);
 
-    this.enemies.getChildren().forEach(e => { const en = e as Enemy; if (en.active) { en.tick(now, delta); en.preDestroyCheck(LEVEL.height); } });
+    this.enemies.getChildren().forEach(e => { const en = e as Enemy; if (en.active) { en.tick(now, delta); en.preDestroyCheck(LEVEL.height); this.noticePlayer(en); } });
     this.platforms.forEach(pl => pl.tick(now));
     this.arenaPlatforms.forEach(pl => pl.tick(now));
     this.boss?.active && this.boss.tick(now);
@@ -425,6 +441,51 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.floatText(p.x, p.y - 60, '-1 LIFE', 0xfc7460);
     return true;
   }
+  /** Enemies react the first time they see you: a "!" pop and a little startled jump. */
+  private noticePlayer(e: Enemy): void {
+    if (e.alerted || !e.alive || !e.stompable || !e.collidesTiles) return;
+    const p = this.player;
+    if (p.isDead || Math.abs(p.x - e.x) > 280 || Math.abs(p.y - e.y) > 120) return;
+    e.alerted = true;
+    const mark = ptext(this, e.x, e.y - e.displayHeight - 14, '!', 2, 0xfc7460, 0.5).setDepth(40);
+    this.tweens.add({ targets: mark, y: mark.y - 18, alpha: 0, duration: 650, ease: 'Quad.easeOut', onComplete: () => mark.destroy() });
+    if (e.body.blocked.down) e.body.setVelocityY(-190);
+  }
+
+  /** WORLD 1-2: extra enemies on solid ground outside boss arenas. */
+  private addRemixEnemies(): void {
+    const ground = (c: number) => (LEVEL.tiles[GROUND_ROW]?.[c] ?? -1) >= 0 && (LEVEL.tiles[GROUND_ROW - 1]?.[c] ?? -1) < 0 && (LEVEL.tiles[GROUND_ROW - 2]?.[c] ?? -1) < 0;
+    const inArena = (c: number) => LEVEL.arenas.some(a => c >= a.triggerCol - 3 && c < a.to + 1);
+    const spots: [number, 'bug' | 'paper'][] = [[18, 'bug'], [26, 'paper'], [40, 'bug'], [56, 'bug'], [71, 'bug'], [91, 'paper'], [108, 'bug'], [124, 'bug'], [138, 'bug'], [144, 'bug'], [166, 'bug'], [181, 'bug'], [193, 'bug'], [205, 'bug'], [219, 'paper'], [233, 'bug'], [246, 'bug'], [306, 'bug'], [314, 'bug'], [372, 'bug'], [385, 'bug']];
+    const spawnCol = session.lastSafe ? session.lastSafe.x / TILE : LEVEL.spawn.col;
+    for (const [c, kind] of spots) {
+      if (!ground(c) || inArena(c) || Math.abs(c - spawnCol) < 6) continue;
+      const x = c * TILE + 16, y = GROUND_ROW * TILE;
+      if (kind === 'bug') new Bug(this, x, y); else new PaperRoll(this, x, y);
+    }
+  }
+
+  /** Pause-menu "SKIP THIS STAGE": move to the start of the next stage (bosses in between count as beaten). */
+  skipStage(): void {
+    const col = this.player.x / TILE;
+    const i = LEVEL.zones.findIndex(z => col >= z.from && col < z.to);
+    const next = LEVEL.zones[i + 1];
+    let target: number;
+    if (!next) { session.defeated.add('ai'); target = 450; }        // final stage -> straight to the exit flag
+    else {
+      for (const a of LEVEL.arenas) if (a.from < next.from) session.defeated.add(a.id);
+      if (next.stage === 'ai-headquarters') target = LEVEL.hqSpawn.col;
+      else {
+        target = next.from + 1;
+        const solid = (c: number) => (LEVEL.tiles[GROUND_ROW]?.[c] ?? -1) >= 0 && (LEVEL.tiles[GROUND_ROW - 1]?.[c] ?? -1) < 0 && (LEVEL.tiles[GROUND_ROW - 2]?.[c] ?? -1) < 0;
+        while (target < next.to && !(solid(target) && solid(target - 1) && solid(target + 1))) target++;
+      }
+    }
+    session.lastSafe = { x: target * TILE + 16, y: GROUND_ROW * TILE };
+    session.stuckZone = ''; session.stuckDeaths = 0;
+    this.scene.restart({ respawn: true });
+  }
+
   /** Remember where the player last stood safely, so a lost life respawns right there. */
   private recordSafeSpot(now: number): void {
     if (now < this.safeSampleAt) return;
@@ -450,6 +511,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   private killPlayer(pit = false): void {
     if (this.dying) return;
     this.dying = true;
+    session.noteDeath(this.zone.stage);
     const p = this.player;
     if (pit) { p.die(); p.body.setVelocity(0, 0); p.setVisible(false); } else p.die();
     this.dialogue.clear();
@@ -635,7 +697,9 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   }
   private updateBackground(): void {
     const th = this.zone.theme; const cam = this.cameras.main;
-    const target = Phaser.Display.Color.ValueToColor(this.zone.bg);
+    const winter = Theme.winter;
+    this.snow?.setVisible(winter); this.snowCaps?.setVisible(winter);
+    const target = Phaser.Display.Color.ValueToColor(Theme.sky(this.zone.bg));
     const c = this.bgColor;
     c.setTo(Phaser.Math.Linear(c.red, target.red, 0.05), Phaser.Math.Linear(c.green, target.green, 0.05), Phaser.Math.Linear(c.blue, target.blue, 0.05));
     cam.setBackgroundColor(c.color);

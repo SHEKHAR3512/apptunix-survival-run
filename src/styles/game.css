@@ -1,8 +1,10 @@
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden;
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; overscroll-behavior: none; position: fixed; inset: 0; }
-#game { position: absolute; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  height: 100dvh; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+/* #wrap is sized by JS to the *visible* area (visualViewport), so Safari's bars never cut the game */
+#wrap { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; box-sizing: border-box;
+  padding: max(env(safe-area-inset-top), 4px) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 canvas { image-rendering: pixelated; image-rendering: crisp-edges; outline: none; touch-action: none; }
 #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #000; color: #fcd848;
   font: bold 20px monospace; text-align: center; flex-direction: column; align-items: center; justify-content: center; }
@@ -10,7 +12,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; outline: none
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 
-#install { position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%);
+#install { position: fixed; z-index: 20; bottom: calc(env(safe-area-inset-bottom) + 64px); right: calc(env(safe-area-inset-right) + 12px);
   font: bold 14px monospace; letter-spacing: 1px; color: #000; background: #fcd848; border: 3px solid #fff; padding: 8px 14px;
   box-shadow: 3px 3px 0 #000; cursor: pointer; }
 #install[hidden], #ios-help[hidden] { display: none; }

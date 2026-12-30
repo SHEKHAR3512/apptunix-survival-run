@@ -1,5 +1,6 @@
+import { Pad } from './game/ui/Gamepad';
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT } from './game/config/gameConfig';
+import { GAME_WIDTH, GAME_HEIGHT, computeWidth } from './game/config/gameConfig';
 import { PHYSICS } from './game/config/physicsConfig';
 import { Audio$ } from './game/audio/AudioSystem';
 import { session } from './game/systems/GameSession';
@@ -33,9 +34,26 @@ const goFull = () => {
 };
 if (window.matchMedia('(pointer: coarse)').matches) window.addEventListener('touchend', goFull, { passive: true });
 // keep the canvas fitted when the phone rotates or the browser bar shows/hides
-const refit = () => setTimeout(() => game.scale.refresh(), 250);
+const wrap = document.getElementById('wrap')!;
+const fitWrap = () => {
+  const vv = window.visualViewport;
+  wrap.style.width = `${vv?.width ?? window.innerWidth}px`;
+  wrap.style.height = `${vv?.height ?? window.innerHeight}px`;
+  wrap.style.top = `${vv?.offsetTop ?? 0}px`; wrap.style.left = `${vv?.offsetLeft ?? 0}px`;
+  game.scale.refresh();
+};
+const refit = () => {
+  fitWrap(); setTimeout(fitWrap, 300); // iOS reports the final size a moment after rotating
+  // screen shape changed a lot (e.g. game opened in portrait, then rotated): rebuild the layout,
+  // but never in the middle of a run
+  setTimeout(() => {
+    const landscape = window.innerWidth > window.innerHeight;
+    if (landscape && Math.abs(computeWidth() - GAME_WIDTH) > 100 && !game.scene.isActive('Game') && !game.scene.isActive('Pause')) location.reload();
+  }, 600);
+};
 window.addEventListener('orientationchange', refit);
 window.addEventListener('resize', refit);
+window.visualViewport?.addEventListener('resize', refit);
 // block iOS pinch/double-tap zoom and page bounce while playing
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
@@ -85,3 +103,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     document.getElementById('ios-close')?.addEventListener('click', () => { help.hidden = true; });
   }
 }
+game.events.once('ready', fitWrap);
+Pad.init(game);

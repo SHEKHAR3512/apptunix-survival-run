@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/gameConfig';
 import { ptext } from './text';
+import { Pad } from './Gamepad';
 
 type BtnId = 'left' | 'right' | 'jump' | 'power' | 'ability' | 'pause';
 interface Btn {
@@ -29,20 +30,19 @@ export class TouchControls {
     scene.input.addPointer(4);
     const W = GAME_WIDTH, H = GAME_HEIGHT;
     const R = Phaser.Geom.Rectangle, Ci = Phaser.Geom.Circle;
+    // compact buttons (drawn small, but touch zones stay generous)
     this.buttons = [
-      { id: 'pause', x: W - 50, y: 100, r: 36, label: 'II', color: 0xffffff, zone: new Ci(W - 50, 100, 56) },
-      // right thumb: JUMP is the biggest target, covering the whole bottom-right corner
-      { id: 'ability', x: W - 330, y: H - 250, r: 50, label: 'SP', color: 0xfcd848, zone: new Ci(W - 330, H - 250, 78) },
-      { id: 'jump', x: W - 130, y: H - 130, r: 96, label: 'A', color: 0x58d854, zone: new R(W - 260, H - 330, 260, 330) },
-      { id: 'power', x: W - 350, y: H - 100, r: 70, label: 'B', color: 0x3cbcfc, zone: new R(W - 470, H - 190, 210, 190) },
-      // left thumb: a split pad covering the bottom-left corner
-      { id: 'left', x: 110, y: H - 120, r: 84, label: '<', color: 0xffffff, zone: new R(0, H - 330, 205, 330) },
-      { id: 'right', x: 300, y: H - 120, r: 84, label: '>', color: 0xffffff, zone: new R(205, H - 330, 215, 330) },
+      { id: 'pause', x: W - 40, y: 92, r: 26, label: 'II', color: 0xffffff, zone: new Ci(W - 40, 92, 44) },
+      { id: 'ability', x: W - 250, y: H - 190, r: 36, label: 'SP', color: 0xfcd848, zone: new Ci(W - 250, H - 190, 56) },
+      { id: 'jump', x: W - 95, y: H - 95, r: 62, label: 'A', color: 0x58d854, zone: new R(W - 190, H - 250, 190, 250) },
+      { id: 'power', x: W - 255, y: H - 75, r: 46, label: 'B', color: 0x3cbcfc, zone: new R(W - 330, H - 140, 140, 140) },
+      { id: 'left', x: 80, y: H - 90, r: 56, label: '<', color: 0xffffff, zone: new R(0, H - 250, 150, 250) },
+      { id: 'right', x: 220, y: H - 90, r: 56, label: '>', color: 0xffffff, zone: new R(150, H - 250, 160, 250) },
     ];
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(150);
     for (const b of this.buttons) {
-      const size = b.id === 'ability' || b.id === 'pause' ? 2 : 3;
-      this.labels.push(ptext(scene, b.x, b.y, b.label, size, b.color, 0.5).setScrollFactor(0).setDepth(151).setAlpha(0.9));
+      const size = b.id === 'ability' || b.id === 'pause' ? 1.5 : 2;
+      this.labels.push(ptext(scene, b.x, b.y, b.label, size, b.color, 0.5).setScrollFactor(0).setDepth(151).setAlpha(0.8));
     }
     // latch every press the moment it happens
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => { const b = this.find(p.x, p.y); if (b) this.latched.add(b.id); });
@@ -55,6 +55,9 @@ export class TouchControls {
 
   /** Call once per frame before reading input. */
   update(): void {
+    // controller connected: hide the on-screen buttons and ignore touches on them
+    if (Pad.connected === this.visible) this.setVisible(!Pad.connected);
+    if (!this.visible) { this.held.clear(); this.pressed.clear(); this.latched.clear(); return; }
     const now = new Set<BtnId>();
     for (const p of this.scene.input.manager.pointers) {
       if (!p || !p.isDown) continue;
@@ -74,14 +77,14 @@ export class TouchControls {
   isDown(id: BtnId): boolean { return this.held.has(id); }
   justDown(id: BtnId): boolean { return this.pressed.has(id); }
   /** True if (x, y) is on one of the controls. */
-  isOnControl(x: number, y: number): boolean { return !!this.find(x, y); }
+  isOnControl(x: number, y: number): boolean { return this.visible && !!this.find(x, y); }
 
   private draw(): void {
     const g = this.gfx; g.clear();
     for (const b of this.buttons) {
       const on = this.held.has(b.id);
-      g.fillStyle(on ? b.color : 0x000000, on ? 0.35 : 0.28).fillCircle(b.x, b.y, b.r);
-      g.lineStyle(5, b.color, on ? 1 : 0.55).strokeCircle(b.x, b.y, b.r);
+      g.fillStyle(on ? b.color : 0x000000, on ? 0.3 : 0.2).fillCircle(b.x, b.y, b.r);
+      g.lineStyle(3, b.color, on ? 0.95 : 0.45).strokeCircle(b.x, b.y, b.r);
     }
   }
 

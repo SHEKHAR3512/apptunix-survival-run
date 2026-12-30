@@ -13,6 +13,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   stompable = true;
   collidesTiles = true;
   points = 100;
+  /** World 1-2 makes everything faster. */
+  static mul = 1;
+  /** Has this enemy noticed the player yet? (shows a "!" once) */
+  alerted = false;
   readonly fsm = new StateMachine<EState>('PATROL', { DEFEATED: [] });
   constructor(scene: IGame, x: number, y: number, key: string, frame = 0) {
     super(scene, x, y, key, frame);
@@ -29,6 +33,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   defeat(how: 'stomp' | 'star' | 'debug' | 'pit' = 'stomp'): void {
     if (!this.alive) return;
     this.fsm.go('DEFEATED', this.scene.gameTime);
+    this.angle = 0;
+    this.scene.puff(this.x, this.y - this.displayHeight / 2, 'star', 5);
+    const quips = this.technical ? ['FIXED!', 'BUG SQUASHED!', 'PATCHED!', '404: BUG NOT FOUND'] : ['POP!', 'BYE!', 'DONE!', 'OUT OF OFFICE!'];
+    this.scene.floatText(this.x, this.y - this.displayHeight - 30, quips[Math.floor(Math.random() * quips.length)], 0xffffff);
     this.scene.addScore(this.points, this.x, this.y - this.displayHeight);
     this.body.checkCollision.none = true;
     this.disableInteractive?.();
@@ -64,8 +72,17 @@ export class Bug extends Enemy {
     if (this.disabled()) { this.body.setVelocityX(0); this.freezeVisual(true, 3); return; }
     if (!this.anims.isPlaying) { this.clearTint(); this.play('bug_walk'); }
     if (this.body.blocked.left) this.dir = 1; else if (this.body.blocked.right) this.dir = -1;
-    this.body.setVelocityX(this.dir * this.speed); this.setFlipX(this.dir > 0);
+    const p = this.scene.player, now = this.scene.gameTime;
+    const dx = p.x - this.x, close = !p.isDead && Math.abs(dx) < 260 && Math.abs(p.y - this.y) < 70;
+    // noticed you: turn and scuttle towards you (but not instantly flip-flopping when you're right on top)
+    if (close && Math.abs(dx) > 24 && now > this.turnAt) { const d = Math.sign(dx); if (d !== this.dir) { this.dir = d; this.turnAt = now + 500; } }
+    const sp = this.speed * Enemy.mul * (close ? 1.55 : 1);
+    this.body.setVelocityX(this.dir * sp); this.setFlipX(this.dir > 0);
+    // little hops so bugs feel alive (and a bit unpredictable)
+    if (this.body.blocked.down && now > this.hopAt) { this.hopAt = now + 1800 + Math.random() * 2600; if (close || Math.random() < 0.4) this.body.setVelocityY(-230); }
+    this.angle = this.body.blocked.down ? Math.sin(now / 70) * 5 : -this.dir * 10; // waddle / lean in the air
   }
+  private turnAt = 0; private hopAt = 0;
   harmful(): boolean { return this.alive && !this.disabled(); }
   protected squash(): void { this.anims.stop(); this.setFrame(2); this.body.setVelocity(0, 0); this.scene.time.delayedCall(400, () => this.destroy()); }
 }
@@ -82,7 +99,8 @@ export class PaperRoll extends Enemy {
   tick(): void {
     if (!this.alive) return;
     if (this.body.blocked.left) this.dir = 1; else if (this.body.blocked.right) this.dir = -1;
-    this.body.setVelocityX(this.dir * 65);
+    this.body.setVelocityX(this.dir * 65 * Enemy.mul);
+    if (this.body.blocked.down && Math.random() < 0.004) this.body.setVelocityY(-160); // bumpy roll
   }
 }
 
@@ -102,10 +120,11 @@ export class ManagerEnemy extends Enemy {
     if (this.fsm.is('ATTACK')) { if (this.fsm.timeIn(now) > 350) { this.fsm.go('PATROL', now); this.play('manager_walk'); } return; }
     if (this.x < this.fromX) this.dir = 1; else if (this.x > this.toX) this.dir = -1;
     if (this.body.blocked.left) this.dir = 1; else if (this.body.blocked.right) this.dir = -1;
-    this.body.setVelocityX(this.dir * 50); this.setFlipX(this.dir < 0);
+    this.body.setVelocityX(this.dir * 50 * Enemy.mul); this.setFlipX(this.dir < 0);
+    this.angle = Math.sin(now / 110) * 3;
     const dist = Math.abs(p.x - this.x);
     if (dist < 520 && now > this.nextThrow && !p.isDead) {
-      this.nextThrow = now + this.throwMs;
+      this.nextThrow = now + this.throwMs / Enemy.mul; this.angle = 0;
       this.fsm.go('ATTACK', now); this.body.setVelocityX(0);
       const d = Math.sign(p.x - this.x) || -1; this.setFlipX(d < 0);
       this.play('manager_special');
@@ -142,8 +161,12 @@ export class Flyer extends Enemy {
   }
   tick(now: number): void {
     if (!this.alive) return;
-    this.body.setVelocityX(-this.speed);
+    this.body.setVelocityX(-this.speed * Enemy.mul);
+    // drifts towards the player's height when close: a swoop you have to react to
+    const p = this.scene.player;
+    if (!p.isDead && Math.abs(p.x - this.x) < 360) this.baseY += Phaser.Math.Clamp(p.y - 30 - this.baseY, -1.4, 1.4);
     this.y = this.baseY + Math.sin((now - this.t0) / 260) * 14;
+    this.angle = Math.sin((now - this.t0) / 180) * 8;
     if (this.x < this.scene.cameras.main.scrollX - 80) this.destroy();
   }
 }
@@ -205,16 +228,20 @@ export class Turret extends Enemy {
     super(scene, x, y, 'monitor', 0);
     this.technical = true; this.points = 200; this.collidesTiles = false;
     this.body.setAllowGravity(false).setImmovable(true).setSize(30, 24).setOffset(1, 4);
+    this.homeX = x;
   }
+  private homeX: number;
   tick(now: number): void {
     if (!this.alive) return;
     if (this.disabled()) { this.freezeVisual(true); this.setFrame(0); return; }
     this.freezeVisual(false);
     const p = this.scene.player;
     if (Math.abs(p.x - this.x) > 720 || p.isDead) return;
-    if (now > this.next - 400) this.setFrame(Math.floor(now / 80) % 2);
+    if (now > this.next - 450) { this.setFrame(Math.floor(now / 80) % 2); this.setTint(Math.floor(now / 80) % 2 ? 0xff6060 : 0xffffff); this.x = this.homeX + (Math.floor(now / 40) % 2 ? 1 : -1); }
+    else { this.clearTint(); this.x = this.homeX; }
     if (now > this.next) {
-      this.next = now + this.period;
+      this.next = now + this.period / Enemy.mul;
+      this.setScale(1.15); this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 140 }); // recoil
       this.scene.fireProjectile('errbullet', this.x + this.dir * 18, this.y - 16, this.dir * 220, 0, { technical: true, life: 4000, collideTiles: true });
       if (Math.abs(p.x - this.x) < 640) this.scene.sfx('shoot');
     }

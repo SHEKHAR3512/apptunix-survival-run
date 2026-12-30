@@ -17,7 +17,7 @@ export class GameOverScene extends Phaser.Scene {
     const cpName = session.checkpoint ? 'RETRY FROM CHECKPOINT' : 'RETRY';
     new Menu(this, GAME_WIDTH / 2 - 220, 440, [
       { label: cpName, action: () => { session.retryFromCheckpoint(); this.scene.start('Game', { respawn: true }); } },
-      { label: 'RESTART LEVEL', action: () => { session.newRun(session.character); this.scene.start('Game'); } },
+      { label: 'RESTART LEVEL', action: () => { session.newRun(session.character, session.world); this.scene.start('Game'); } },
       { label: 'CHARACTER SELECTION', action: () => this.scene.start('CharacterSelect') },
       { label: 'MAIN MENU', action: () => this.scene.start('MainMenu') },
     ], () => Audio$.sfx('move'), 44, () => Audio$.sfx('select'));

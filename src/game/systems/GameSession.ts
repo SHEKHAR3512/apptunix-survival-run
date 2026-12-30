@@ -21,18 +21,25 @@ export class GameSession {
   checkpoint: CheckpointData | null = null;
   /** Last safe spot the player stood on; losing a life respawns here. */
   lastSafe: { x: number; y: number } | null = null;
+  /** Lives lost in a row in the same stage (offers SKIP STAGE when stuck). */
+  stuckZone = ''; stuckDeaths = 0;
+  noteDeath(zone: string): void { if (zone === this.stuckZone) this.stuckDeaths++; else { this.stuckZone = zone; this.stuckDeaths = 1; } }
+  /** 1 = WORLD 1-1, 2 = WORLD 1-2 (OVERTIME REMIX: same office, faster and more enemies). */
+  world: 1 | 2 = 1;
   multiplier = 1;
   multiplierUntil = 0;
   firedTriggers = new Set<string>();
 
-  newRun(character: CharacterId): void {
+  newRun(character: CharacterId, world: 1 | 2 = 1): void {
     this.character = character;
+    this.world = world;
     this.lives = START_LIVES;
     this.score = 0;
     this.coins = 0;
     this.defeated.clear();
     this.checkpoint = null;
     this.lastSafe = null;
+    this.stuckZone = ''; this.stuckDeaths = 0;
     this.multiplier = 1;
     this.multiplierUntil = 0;
     this.firedTriggers.clear();

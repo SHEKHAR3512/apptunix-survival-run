@@ -41,18 +41,12 @@ export class GlitchPlatform extends Platform {
     super(scene, x, y, 'plat_glitch');
   }
   tick(now: number): void {
-    if (this.scene.isDebugActiveNear(this.x, this.y)) { this.body.enable = true; this.setAlpha(1).setFrame(0).setTint(0x80e0ff); return; }
-    this.clearTint();
-    const p = this.scene.player, pb = p.body;
-    // player standing on it (feet on top, horizontally over it): it stays solid until they leave
-    const standing = this.body.enable && pb.bottom >= this.body.top - 3 && pb.bottom <= this.body.top + 6
-      && pb.right > this.body.left + 2 && pb.left < this.body.right - 2 && pb.velocity.y >= 0;
-    if (standing) { this.holdUntil = now + 350; }
-    if (now < this.holdUntil) { this.body.enable = true; this.setAlpha(1).setFrame(0); return; }
-    const ph = (now + this.offset) % (this.onMs + this.offMs);
-    if (ph < this.onMs - 700) { this.body.enable = true; this.setAlpha(1).setFrame(0); }
-    else if (ph < this.onMs) { this.body.enable = true; this.setFrame(0).setAlpha(Math.floor(now / 140) % 2 ? 0.55 : 1); } // slow, readable warning blink
-    else { this.body.enable = false; this.setAlpha(0.15).setFrame(1); }
+    // Always solid and always visible (no more appearing/disappearing). A gentle shimmer keeps the "glitch" look.
+    this.body.enable = true;
+    void this.onMs; void this.offMs; void this.holdUntil;
+    this.setFrame(0).setAlpha(1);
+    const t = (now + this.offset) % 2400;
+    if (t < 160) this.setTint(0x80e0ff); else this.clearTint();
   }
 }
 
