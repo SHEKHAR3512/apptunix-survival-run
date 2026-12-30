@@ -1,0 +1,39 @@
+import Phaser from 'phaser';
+import { GAME_WIDTH, GAME_HEIGHT } from './game/config/gameConfig';
+import { PHYSICS } from './game/config/physicsConfig';
+import { Audio$ } from './game/audio/AudioSystem';
+import { session } from './game/systems/GameSession';
+import { BootScene } from './game/scenes/BootScene';
+import { PreloadScene } from './game/scenes/PreloadScene';
+import { MainMenuScene } from './game/scenes/MainMenuScene';
+import { HowToScene } from './game/scenes/HowToScene';
+import { CreditsScene } from './game/scenes/CreditsScene';
+import { CharacterSelectScene } from './game/scenes/CharacterSelectScene';
+import { GameScene } from './game/scenes/GameScene';
+import { PauseScene } from './game/scenes/PauseScene';
+import { GameOverScene } from './game/scenes/GameOverScene';
+import { VictoryScene } from './game/scenes/VictoryScene';
+
+// Audio must be unlocked by a user gesture.
+const unlock = () => Audio$.unlock();
+window.addEventListener('keydown', unlock);
+window.addEventListener('pointerdown', unlock);
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: GAME_WIDTH,
+  height: GAME_HEIGHT,
+  backgroundColor: '#000000',
+  pixelArt: true,
+  roundPixels: true,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  physics: { default: 'arcade', arcade: { gravity: { x: 0, y: PHYSICS.gravity }, debug: false, tileBias: 24 } },
+  fps: { target: 60 },
+  scene: [BootScene, PreloadScene, MainMenuScene, HowToScene, CreditsScene, CharacterSelectScene, GameScene, PauseScene, GameOverScene, VictoryScene],
+});
+// Stop gameplay keys from scrolling the page. Phaser's own capture is used because Phaser
+// ignores events that were already default-prevented by another listener.
+game.events.once('ready', () => game.input.keyboard?.addCapture([32, 37, 38, 39, 40]));
+// Debug/test hooks (used by tests/e2e).
+(window as any).__game = game;
+(window as any).__session = session;
