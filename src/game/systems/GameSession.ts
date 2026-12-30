@@ -19,6 +19,8 @@ export class GameSession {
   coins = 0;
   defeated = new Set<string>();
   checkpoint: CheckpointData | null = null;
+  /** Last safe spot the player stood on; losing a life respawns here. */
+  lastSafe: { x: number; y: number } | null = null;
   multiplier = 1;
   multiplierUntil = 0;
   firedTriggers = new Set<string>();
@@ -30,6 +32,7 @@ export class GameSession {
     this.coins = 0;
     this.defeated.clear();
     this.checkpoint = null;
+    this.lastSafe = null;
     this.multiplier = 1;
     this.multiplierUntil = 0;
     this.firedTriggers.clear();
@@ -38,6 +41,7 @@ export class GameSession {
   /** Continue after Game Over from the last checkpoint with full lives. */
   retryFromCheckpoint(): void {
     this.lives = START_LIVES;
+    this.lastSafe = null; // after Game Over, retry from the flag checkpoint
     this.multiplier = 1;
     this.multiplierUntil = 0;
     if (this.checkpoint) {
@@ -51,6 +55,7 @@ export class GameSession {
 
   setCheckpoint(id: string, x: number, y: number): boolean {
     if (this.checkpoint?.id === id) return false;
+    this.lastSafe = { x, y };
     this.checkpoint = { id, x, y, defeated: [...this.defeated], score: this.score, coins: this.coins };
     return true;
   }

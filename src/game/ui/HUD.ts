@@ -23,7 +23,7 @@ export class HUD {
     fix(ptext(scene, 260, 8, 'SCORE', 1, 0xffffff)); this.score = fix(ptext(scene, 260, 30, '000000', 1, 0xffffff));
     fix(ptext(scene, 460, 8, 'SALARY', 1, 0xffffff)); this.coins = fix(ptext(scene, 460, 30, '$x00', 1, 0xfcd848));
     fix(ptext(scene, 640, 8, 'STAGE', 1, 0xffffff)); this.stage = fix(ptext(scene, 640, 30, '', 1, 0xa4e4fc));
-    this.ability = fix(ptext(scene, 1000, 8, '', 1, 0xffffff));
+    this.ability = fix(ptext(scene, GAME_WIDTH - 280, 8, '', 1, 0xffffff));
     this.meter = fix(scene.add.graphics());
     this.effects = fix(ptext(scene, 24, 64, '', 1, 0xfcd848));
     this.bossBar = scene.add.graphics();
@@ -41,8 +41,8 @@ export class HUD {
     const active = ab.isActive(now);
     this.ability.setText(fontSafe(`${ab.name}`)).setTint(active ? 0xb8f818 : frac === 0 ? 0xffffff : 0x7c7c7c);
     const g = this.meter; g.clear();
-    g.fillStyle(0x222222).fillRect(1000, 30, 200, 14);
-    g.fillStyle(active ? 0xb8f818 : frac === 0 ? 0x58d854 : 0xfc9838).fillRect(1002, 32, 196 * (1 - frac), 10);
+    g.fillStyle(0x222222).fillRect(GAME_WIDTH - 280, 30, 200, 14);
+    g.fillStyle(active ? 0xb8f818 : frac === 0 ? 0x58d854 : 0xfc9838).fillRect(GAME_WIDTH - 278, 32, 196 * (1 - frac), 10);
     if (frac === 0 && !active) { /* ready */ }
     const fx: string[] = [];
     if (now < player.starUntil) fx.push(`INVINCIBLE ${Math.ceil((player.starUntil - now) / 1000)}`);

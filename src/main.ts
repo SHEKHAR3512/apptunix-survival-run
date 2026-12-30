@@ -19,6 +19,23 @@ const unlock = () => Audio$.unlock();
 window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
 window.addEventListener('touchend', unlock, { passive: true }); // iOS Safari needs touchend
+// Phones: go fullscreen on the first touch (Android/iPad; iPhone Safari has no fullscreen API,
+// there "Add to Home Screen" gives a full-screen app with no browser bars).
+const goFull = () => {
+  const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  if (document.fullscreenElement) return;
+  try {
+    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+      (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});
+    }).catch(() => {});
+    else el.webkitRequestFullscreen?.();
+  } catch { /* not supported */ }
+};
+if (window.matchMedia('(pointer: coarse)').matches) window.addEventListener('touchend', goFull, { passive: true });
+// keep the canvas fitted when the phone rotates or the browser bar shows/hides
+const refit = () => setTimeout(() => game.scale.refresh(), 250);
+window.addEventListener('orientationchange', refit);
+window.addEventListener('resize', refit);
 // block iOS pinch/double-tap zoom and page bounce while playing
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());

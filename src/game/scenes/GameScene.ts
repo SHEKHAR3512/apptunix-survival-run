@@ -65,6 +65,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   private playerShots!: Phaser.Physics.Arcade.Group;
   private nextShotAt = 0;
   private stompChain = 0;
+  private safeSampleAt = 0;
 
   constructor() { super('Game'); }
 
@@ -104,9 +105,12 @@ export class GameScene extends Phaser.Scene implements IBossScene {
 
     // ---------- player ----------
     const cp = data.respawn && session.checkpoint ? session.checkpoint : null;
-    const sx = cp ? cp.x : LEVEL.spawn.col * TILE + 16;
-    const sy = cp ? cp.y : (LEVEL.spawn.row + 1) * TILE;
+    const safe = data.respawn ? session.lastSafe : null; // respawn where you died
+    const sx = safe ? safe.x : cp ? cp.x : LEVEL.spawn.col * TILE + 16;
+    const sy = safe ? safe.y : cp ? cp.y : (LEVEL.spawn.row + 1) * TILE;
     this.player = new Player(this, sx, sy, session.character);
+    if (data.respawn) this.player.invulnerableUntil = 2000; // brief protection after respawn
+    this.safeSampleAt = 0;
     this.player.onHeadBump = (x, y) => this.headBump(x, y);
 
     this.buildObjects();
@@ -151,7 +155,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.touch = IS_TOUCH ? new TouchControls(this) : null;
     // tap anywhere (not on a control) advances boss-intro dialogue on phones
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
-      if (this.dialogue.isBlocking && !(this.touch && this.touch.isOnControl(ptr.x, ptr.y) && !this.touch.isDown('jump'))) this.dialogue.advance();
+      if (this.dialogue.isBlocking && !(this.touch && this.touch.isOnControl(ptr.x, ptr.y))) this.dialogue.advance();
     });
 
     // ---------- events ----------
@@ -165,7 +169,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     });
 
     // after Layoff, respawns happen in the HQ
-    if (cp?.id === 'cp_hq') this.zone = LEVEL.zones[6];
+    if (cp?.id === 'cp_hq' && !safe) this.zone = LEVEL.zones[6];
     this.updateZone(true);
     if (!data.respawn) this.hud.showBanner('WORLD 1-1: THE OFFICE SURVIVAL RUN', 2200, 0xfcd848);
     else this.hud.showBanner(`LIVES x${session.lives}`, 1200);
@@ -313,6 +317,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     const powerDown = Phaser.Input.Keyboard.JustDown(k.X) || Phaser.Input.Keyboard.JustDown(k.Z) || !!t?.justDown('power');
     if (powerDown) this.firePlayerShot();
     if (p.grounded) this.stompChain = 0;
+    this.recordSafeSpot(now);
     this.dialogue.update(delta);
 
     this.enemies.getChildren().forEach(e => { const en = e as Enemy; if (en.active) { en.tick(now, delta); en.preDestroyCheck(LEVEL.height); } });
@@ -419,6 +424,23 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     if (left <= 0) { this.killPlayer(); return true; }
     this.floatText(p.x, p.y - 60, '-1 LIFE', 0xfc7460);
     return true;
+  }
+  /** Remember where the player last stood safely, so a lost life respawns right there. */
+  private recordSafeSpot(now: number): void {
+    if (now < this.safeSampleAt) return;
+    this.safeSampleAt = now + 250;
+    const p = this.player, b = p.body;
+    if (p.isDead || this.dying || this.arena || !b.blocked.down || now < p.invulnerableUntil) return;
+    const col = p.x / TILE;
+    // never inside a boss arena: you respawn just before its entrance instead
+    if (LEVEL.arenas.some(a => col >= a.triggerCol - 2 && col < a.to)) return;
+    // solid tile ground under both feet and one tile on each side (not a pit edge / moving platform)
+    const fy = b.bottom + 4;
+    if (![b.left - TILE, b.left, b.right, b.right + TILE].every(x => this.isSolidAt(x, fy))) return;
+    // no enemy close by
+    const near = this.enemies.getChildren().some(o => { const e = o as Enemy; return e.active && e.alive && Math.abs(e.x - p.x) < 140 && Math.abs(e.y - p.y) < 140; });
+    if (near) return;
+    session.lastSafe = { x: Math.round(p.x), y: Math.round(b.bottom) };
   }
   private pitDeath(): void {
     if (this.dying) return;
