@@ -21,7 +21,13 @@ export class Menu {
   index = 0;
   enabled = true;
   constructor(private scene: Phaser.Scene, x: number, y: number, private entries: { label: string; action: () => void }[], private onMove?: () => void, spacing = 40, private onSelect?: () => void) {
-    entries.forEach((e, i) => this.items.push(ptext(scene, x, y + i * spacing, e.label, 1.5, 0xffffff, 0).setScrollFactor(0)));
+    entries.forEach((e, i) => {
+      const t = ptext(scene, x, y + i * spacing, e.label, 1.5, 0xffffff, 0).setScrollFactor(0);
+      // tap / click support (mobile + mouse)
+      t.setInteractive({ useHandCursor: true, hitArea: new Phaser.Geom.Rectangle(-40, -10, Math.max(t.width, 320) + 80, 44), hitAreaCallback: Phaser.Geom.Rectangle.Contains });
+      t.on('pointerdown', () => { if (!this.enabled) return; this.index = i; this.refresh(); this.select(); });
+      this.items.push(t);
+    });
     this.cursor = ptext(scene, x - 36, y, '>', 1.5, 0xfcd848).setScrollFactor(0);
     const kb = scene.input.keyboard!;
     kb.on('keydown-UP', this.up, this); kb.on('keydown-DOWN', this.down, this);

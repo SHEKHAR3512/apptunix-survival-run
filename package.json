@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "voice-list": "vite-node scripts/voice-list.ts > VOICE_ASSETS.md",
+    "voices": "vite-node scripts/generate-voices.ts",
     "e2e": "node tests/e2e/gauntlet.mjs"
   },
   "dependencies": {

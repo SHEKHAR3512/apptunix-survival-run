@@ -18,6 +18,11 @@ import { VictoryScene } from './game/scenes/VictoryScene';
 const unlock = () => Audio$.unlock();
 window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
+window.addEventListener('touchend', unlock, { passive: true }); // iOS Safari needs touchend
+// block iOS pinch/double-tap zoom and page bounce while playing
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',

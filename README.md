@@ -123,3 +123,9 @@ CHAR=mohit npm run e2e
 * Art and music are original but generated procedurally (v1); commissioned art would raise quality further.
 * Supporting characters Karan Sir, Gani and Vibhu Sir have deliberately neutral, configurable roles (spec §4.5–4.7). Each gives one line and one reward.
 * The automated gauntlet proves every boss and transition works, but it doesn't play the platforming sections with human reflexes. A human playtest of both characters across the whole level is still needed for difficulty balance.
+
+## Voices (ElevenLabs)
+Run `ELEVENLABS_API_KEY=your_key npm run voices` to generate all dialogue lines as MP3s with ElevenLabs' free premade voices. The script also updates `public/assets/audio/voice-manifest.json`. Add `-- --force` to regenerate every line. To change a character's voice, edit the speaker → voice map in `scripts/generate-voices.ts`.
+
+## Mobile
+On phones and tablets the game shows on-screen controls: a left/right pad, A = jump (hold to jump higher), B = power shot, SP = special ability, and II = pause. Menus respond to taps, and tapping advances boss dialogue. The game switches to fullscreen when you start, and asks you to rotate the phone if it's held upright. On iPhone, use Share → Add to Home Screen to play without the browser bar.

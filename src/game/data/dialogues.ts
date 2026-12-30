@@ -27,7 +27,7 @@ export const SPEAKERS: Record<string, { name: string; portrait: string; frame?: 
 let n = 0;
 const L = (trigger: string, speaker: string, text: string, character: DialogueLine['character'] = 'both'): DialogueLine => {
   const id = `${speaker}_${String(++n).padStart(3, '0')}`;
-  return { id, speaker, text, trigger, character, audio: `/assets/audio/${speaker}/${id}.ogg` };
+  return { id, speaker, text, trigger, character, audio: `/assets/audio/${speaker}/${id}.mp3` };
 };
 
 export const DIALOGUE: DialogueLine[] = [

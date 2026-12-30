@@ -17,4 +17,4 @@ export interface IGame extends Phaser.Scene {
   spawnItem(kind: string, x: number, y: number, pop?: boolean): void;
   enemies: Phaser.Physics.Arcade.Group;
 }
-export interface ProjectileOpts { gravity?: boolean; technical?: boolean; life?: number; collideTiles?: boolean; spin?: number; scale?: number; stompable?: boolean; tint?: number; bodyScale?: number; }
+export interface ProjectileOpts { gravity?: boolean; technical?: boolean; life?: number; collideTiles?: boolean; spin?: number; scale?: number; stompable?: boolean; tint?: number; bodyScale?: number; bounce?: number; }

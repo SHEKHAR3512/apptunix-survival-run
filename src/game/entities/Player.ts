@@ -26,6 +26,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   starUntil = 0;          // energy drink invincibility
   speedBoostUntil = 0;    // coffee item
   debugAuraUntil = 0;     // debugging tool item
+  shieldHits = 0;         // energy drink leaves a 2-hit shield
   private coyoteUntil = 0;
   private bufferUntil = 0;
   private controlLockUntil = 0;

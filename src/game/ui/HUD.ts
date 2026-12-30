@@ -48,6 +48,7 @@ export class HUD {
     if (now < player.starUntil) fx.push(`INVINCIBLE ${Math.ceil((player.starUntil - now) / 1000)}`);
     if (now < player.speedBoostUntil) fx.push(`COFFEE ${Math.ceil((player.speedBoostUntil - now) / 1000)}`);
     if (now < player.debugAuraUntil) fx.push(`DEBUG TOOL ${Math.ceil((player.debugAuraUntil - now) / 1000)}`);
+    if (player.shieldHits > 0) fx.push(`SHIELD x${player.shieldHits}`);
     if (now < s.multiplierUntil) fx.push(`SCORE x${s.multiplier} ${Math.ceil((s.multiplierUntil - now) / 1000)}`);
     this.effects.setText(fontSafe(fx.join('   ')));
   }

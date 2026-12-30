@@ -324,7 +324,7 @@ export class Projectile extends Phaser.Physics.Arcade.Image {
     this.body.enable = true; this.body.reset(x, y);
     const bs = o.bodyScale ?? 0.75;
     this.body.setSize(this.width * bs, this.height * bs, true);
-    this.body.setAllowGravity(!!o.gravity); this.body.setVelocity(vx, vy);
+    this.body.setAllowGravity(!!o.gravity); this.body.setBounce(0, o.bounce ?? 0); this.body.setVelocity(vx, vy);
     this.technical = !!o.technical; this.collideTiles = !!o.collideTiles; this.stompable = !!o.stompable;
     this.dieAt = now + (o.life ?? 4000); this.spin = o.spin ?? 0;
     return this;

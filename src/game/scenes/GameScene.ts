@@ -20,6 +20,8 @@ import { BossBase } from '../bosses/BossBase';
 import { TusharBoss } from '../bosses/TusharBoss';
 import { LayoffBoss } from '../bosses/LayoffBoss';
 import { AIBoss } from '../bosses/AIBoss';
+import { TouchControls } from '../ui/TouchControls';
+import { IS_TOUCH } from '../ui/device';
 
 interface Beam { x: number; y: number; w: number; h: number; warnUntil: number; endAt: number; owner: BossBase; }
 interface Spawner { from: number; to: number; rows: number[]; interval: number; next: number; key: 'taskdoc' | 'notif'; i: number; }
@@ -59,6 +61,10 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   private blockContents = new Map<string, ItemKind | 'multicoin'>();
   private hiddenBlocks = new Map<string, ItemKind>();
   private multiHits = new Map<string, number>();
+  private touch: TouchControls | null = null;
+  private playerShots!: Phaser.Physics.Arcade.Group;
+  private nextShotAt = 0;
+  private stompChain = 0;
 
   constructor() { super('Game'); }
 
@@ -92,6 +98,8 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.items = this.physics.add.group({ runChildUpdate: false });
     this.platformGroup = this.physics.add.group({ allowGravity: false, immovable: true });
     this.walls = this.physics.add.staticGroup();
+    this.playerShots = this.physics.add.group({ classType: Projectile, maxSize: 12, runChildUpdate: false, allowGravity: false });
+    this.nextShotAt = 0; this.stompChain = 0;
     this.beamGfx = this.add.graphics().setDepth(19);
 
     // ---------- player ----------
@@ -114,6 +122,10 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => this.playerVsEnemy(e as Enemy), undefined, this);
     this.physics.add.overlap(this.player, this.projectiles, (_p, pr) => this.playerVsProjectile(pr as Projectile), (_p, pr) => (pr as Projectile).active, this);
     this.physics.add.overlap(this.player, this.items, (_p, it) => this.collect(it as Collectible), undefined, this);
+    // player power shots
+    this.physics.add.collider(this.playerShots, this.layer, (sh) => this.shotHitWall(sh as Projectile), (sh) => (sh as Projectile).active, this);
+    this.physics.add.overlap(this.playerShots, this.enemies, (sh, e) => this.shotVsEnemy(sh as Projectile, e as Enemy), (sh) => (sh as Projectile).active, this);
+    this.physics.add.overlap(this.playerShots, this.projectiles, (sh, pr) => this.shotVsProjectile(sh as Projectile, pr as Projectile), (sh, pr) => (sh as Projectile).active && (pr as Projectile).active, this);
 
     // ---------- camera ----------
     const cam = this.cameras.main;
@@ -125,8 +137,8 @@ export class GameScene extends Phaser.Scene implements IBossScene {
 
     // ---------- input ----------
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,ESC,ENTER,F1,OPEN_BRACKET,CLOSED_BRACKET,SEMICOLON,QUOTES,COMMA,PERIOD,M,MINUS,PLUS') as Record<string, Phaser.Input.Keyboard.Key>;
-    kb.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,ENTER');
+    this.keys = kb.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,X,Z,ESC,ENTER,F1,OPEN_BRACKET,CLOSED_BRACKET,SEMICOLON,QUOTES,COMMA,PERIOD,M,MINUS,PLUS') as Record<string, Phaser.Input.Keyboard.Key>;
+    kb.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,SHIFT,ENTER,X,Z');
     this.keys.F1.on('down', () => this.toggleDebug());
     this.keys.M.on('down', () => Audio$.toggleMute());
     this.keys.MINUS.on('down', () => Audio$.setVolume(Audio$.volume - 0.1));
@@ -136,6 +148,11 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     // ---------- UI ----------
     this.hud = new HUD(this, CHARACTERS[session.character].name);
     this.dialogue = new DialogueSystem(this, session.character);
+    this.touch = IS_TOUCH ? new TouchControls(this) : null;
+    // tap anywhere (not on a control) advances boss-intro dialogue on phones
+    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+      if (this.dialogue.isBlocking && !(this.touch && this.touch.isOnControl(ptr.x, ptr.y) && !this.touch.isDown('jump'))) this.dialogue.advance();
+    });
 
     // ---------- events ----------
     this.events.on('debug-pulse', this.onDebugPulse, this);
@@ -272,12 +289,13 @@ export class GameScene extends Phaser.Scene implements IBossScene {
   // Main loop
   // =====================================================================
   update(_time: number, delta: number): void {
-    const k = this.keys;
-    if (Phaser.Input.Keyboard.JustDown(k.ESC) && !this.ending && !this.dying) { this.openPause(); return; }
+    const k = this.keys; const t = this.touch;
+    t?.update();
+    if ((Phaser.Input.Keyboard.JustDown(k.ESC) || t?.justDown('pause')) && !this.ending && !this.dying) { this.openPause(); return; }
 
     // blocking dialogue: gameplay frozen (boss intro)
     if (this.dialogue.isBlocking) {
-      if (Phaser.Input.Keyboard.JustDown(k.ENTER) || Phaser.Input.Keyboard.JustDown(k.SPACE)) this.dialogue.advance();
+      if (Phaser.Input.Keyboard.JustDown(k.ENTER) || Phaser.Input.Keyboard.JustDown(k.SPACE) || t?.justDown('jump')) this.dialogue.advance();
       this.dialogue.update(delta);
       return;
     }
@@ -286,12 +304,15 @@ export class GameScene extends Phaser.Scene implements IBossScene {
 
     const p = this.player;
     p.input$ = {
-      left: k.LEFT.isDown, right: k.RIGHT.isDown,
-      jumpDown: Phaser.Input.Keyboard.JustDown(k.SPACE) || Phaser.Input.Keyboard.JustDown(k.UP),
-      jumpHeld: k.SPACE.isDown || k.UP.isDown,
-      abilityDown: Phaser.Input.Keyboard.JustDown(k.SHIFT),
+      left: k.LEFT.isDown || !!t?.isDown('left'), right: k.RIGHT.isDown || !!t?.isDown('right'),
+      jumpDown: Phaser.Input.Keyboard.JustDown(k.SPACE) || Phaser.Input.Keyboard.JustDown(k.UP) || !!t?.justDown('jump'),
+      jumpHeld: k.SPACE.isDown || k.UP.isDown || !!t?.isDown('jump'),
+      abilityDown: Phaser.Input.Keyboard.JustDown(k.SHIFT) || !!t?.justDown('ability'),
     };
     p.update(now, delta);
+    const powerDown = Phaser.Input.Keyboard.JustDown(k.X) || Phaser.Input.Keyboard.JustDown(k.Z) || !!t?.justDown('power');
+    if (powerDown) this.firePlayerShot();
+    if (p.grounded) this.stompChain = 0;
     this.dialogue.update(delta);
 
     this.enemies.getChildren().forEach(e => { const en = e as Enemy; if (en.active) { en.tick(now, delta); en.preDestroyCheck(LEVEL.height); } });
@@ -321,6 +342,12 @@ export class GameScene extends Phaser.Scene implements IBossScene {
       if (!pr.active) return;
       if (pr.spin) pr.angle += pr.spin * (1 / 60);
       if (now > pr.dieAt || pr.y > LEVEL.height + 50 || pr.x < cam.scrollX - 200 || pr.x > cam.scrollX + GAME_WIDTH + 200) pr.kill();
+    });
+    this.playerShots.getChildren().forEach(o => {
+      const sh = o as Projectile;
+      if (!sh.active) return;
+      if (sh.spin) sh.angle += sh.spin * (1 / 60);
+      if (now > sh.dieAt || sh.y > LEVEL.height + 50 || sh.x < cam.scrollX - 60 || sh.x > cam.scrollX + GAME_WIDTH + 60) sh.kill();
     });
   }
   private updateBeams(now: number): void {
@@ -369,7 +396,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     }
     if (!e.harmful()) return;
     if (p.hasStar(now)) { if (e.stompable) { e.defeat('star'); this.sfx('stomp'); } return; }
-    if (e.stompable && this.isStomp(e.body.top)) { e.onStomp(); p.bounce(); this.sfx('stomp'); return; }
+    if (e.stompable && this.isStomp(e.body.top)) { e.onStomp(); p.bounce(); this.sfx('stomp'); this.stompCombo(e.x, e.y - 60); return; }
     this.hurtPlayer(e.x);
   }
   private playerVsProjectile(pr: Projectile): void {
@@ -387,6 +414,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     const p = this.player;
     if (!p.hurt(this.gameTime, fromX)) return false;
     this.sfx('hurt'); this.shake(120, 0.006);
+    if (p.shieldHits > 0) { p.shieldHits--; this.floatText(p.x, p.y - 60, p.shieldHits ? 'SHIELD x' + p.shieldHits : 'SHIELD BROKEN', 0x3cbcfc); return true; }
     const left = session.loseLife();
     if (left <= 0) { this.killPlayer(); return true; }
     this.floatText(p.x, p.y - 60, '-1 LIFE', 0xfc7460);
@@ -524,7 +552,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
         p.debugAuraUntil = now + 6000;
         if (p.charId === 'shekhar') { p.ability.cooldown.reset(); this.floatText(p.x, p.y - 84, 'DEBUG MODE READY!', 0xb8f818); }
         this.sfx('debug'); break;
-      case 'energy': p.starUntil = now + 8000; this.sfx('powerup'); break;
+      case 'energy': p.starUntil = now + 8000; p.shieldHits = 2; this.sfx('powerup'); break;
       case 'appraisal': session.setMultiplier(2, now + 10000); this.sfx('powerup'); break;
     }
     this.addScore(info.points, it.x, it.y);
@@ -625,6 +653,7 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     }
     this.boss = boss;
     this.physics.add.overlap(this.player, boss, () => this.playerVsBoss(boss), undefined, this);
+    this.physics.add.overlap(this.playerShots, boss, (_b, sh) => this.shotVsBoss(sh as Projectile, boss), (_b, sh) => (sh as Projectile).active, this);
     this.physics.world.pause();
     this.player.body.setVelocityX(0);
     this.time.delayedCall(a.id === 'ai' ? 900 : 300, () => {
@@ -712,6 +741,46 @@ export class GameScene extends Phaser.Scene implements IBossScene {
     this.tweens.add({ targets: this.flag, y: y - 24, duration: 900 });
     this.tweens.add({ targets: p, x: x - 12, y, duration: 900, onComplete: () => { p.body.setAllowGravity(true); p.play(`${p.charId}_victory`); } });
     this.time.delayedCall(2600, () => this.cameras.main.fadeOut(600, 0, 0, 0, (_c: unknown, t: number) => { if (t >= 1) this.scene.start('Victory'); }));
+  }
+
+  // =====================================================================
+  // Player power shots (Shekhar: CODE PATCH, Mohit: COFFEE TOSS) + stomp combos
+  // =====================================================================
+  private firePlayerShot(): void {
+    const p = this.player, now = this.gameTime;
+    if (p.isDead || this.ending || now < this.nextShotAt || !p.controlsEnabled) return;
+    if (this.playerShots.countActive() >= 2) return;
+    this.nextShotAt = now + 380;
+    const d = p.facing;
+    const sh = this.playerShots.get(p.x, p.y - 26, 'shot_patch') as Projectile | null;
+    if (!sh) return;
+    if (p.charId === 'shekhar') sh.fire('shot_patch', p.x + d * 18, p.y - 28, d * 560, 0, now, { life: 750, bodyScale: 0.9 });
+    else { sh.fire('shot_cup', p.x + d * 16, p.y - 30, d * 340 + p.body.velocity.x * 0.3, -260, now, { gravity: true, life: 1600, spin: 720 * d, bounce: 0.65, bodyScale: 0.9 }); }
+    this.sfx('shoot');
+  }
+  private shotHitWall(sh: Projectile): void {
+    // coffee cups bounce on floors but break on walls; patches stop on anything solid
+    if (sh.texture.key === 'shot_cup' && !sh.body.blocked.left && !sh.body.blocked.right) return;
+    this.puff(sh.x, sh.y, 'spark', 2); sh.kill();
+  }
+  private shotVsEnemy(sh: Projectile, e: Enemy): void {
+    if (!e.alive) return;
+    if (!e.stompable) { if (e.harmful()) { this.puff(sh.x, sh.y, 'spark', 2); sh.kill(); } return; } // hazards block shots
+    if (e.fsm.is('STUNNED')) return;
+    e.defeat('star'); this.sfx('stomp'); this.puff(sh.x, sh.y, 'spark', 3); sh.kill();
+  }
+  private shotVsProjectile(sh: Projectile, pr: Projectile): void { this.puff(pr.x, pr.y, 'spark', 3); pr.kill(); sh.kill(); this.addScore(50, pr.x, pr.y); }
+  private shotVsBoss(sh: Projectile, boss: BossBase): void {
+    if (!boss.alive) return;
+    this.puff(sh.x, sh.y, 'spark', 3); sh.kill();
+    if (boss.vulnerable) boss.hit(); else this.sfx('bump');
+  }
+  private stompCombo(x: number, y: number): void {
+    this.stompChain++;
+    if (this.stompChain < 2) return;
+    if (this.stompChain >= 8) { session.gainLife(); this.sfx('oneup'); this.floatText(x, y, 'COMBO 1UP!', 0x58d854); return; }
+    this.addScore(100 * Math.pow(2, this.stompChain - 1), x, y - 20);
+    this.floatText(x, y - 40, `COMBO x${this.stompChain}`, 0xfcd848);
   }
 
   // =====================================================================

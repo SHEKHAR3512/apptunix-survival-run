@@ -165,6 +165,10 @@ export function generateWorld(scene: Phaser.Scene): void {
     return g.outline(C.outline);
   }));
 
+  // ---------- player power shots ----------
+  one(scene, 'shot_patch', (() => { const g = grid(14, 8).rect(0, 0, 14, 8, C.lime).rect(1, 1, 12, 6, C.greenDD); g.pattern(2, 2, ['#..#..#..#', '.##..##..#', '#..#..#..#'].map(r => r.slice(0, 10)), { '#': C.white }); return g.outline(C.outline); })());
+  one(scene, 'shot_cup', grid(10, 12).rect(1, 2, 7, 9, C.white).rect(1, 2, 7, 2, C.brownD).rect(8, 4, 2, 4, C.white).rect(2, 6, 5, 2, C.red).px(3, 0, C.grey).px(5, 0, C.grey).outline(C.outline));
+
   // ---------- platforms ----------
   const plat = (w: number, top: string, body: string, deco: string) => {
     const g = grid(w, 8).rect(0, 0, w, 8, body).rect(0, 0, w, 2, top);
